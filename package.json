@@ -5,9 +5,13 @@
   "type": "module",
   "main": "tas_host.mjs",
   "scripts": {
-    "test": "node test_hooks.mjs",
+    "start": "node tas_workstation.mjs",
+    "test": "node test_suite_all.mjs",
+    "generate-gif": "node scripts/generate_tas_gif.mjs",
+    "beam": "node beam_search_tas.mjs",
+    "runner": "node tas_doom2_runner.mjs",
     "train": "node train_neat.mjs",
-    "start-client": "npx serve . -p 8080"
+    "start-client": "node server_tas.mjs"
   },
   "keywords": [
     "doom",

@@ -1,6 +1,9 @@
 *.wad
 *.wasm
+!wasm/chocolate-doom.wasm
 *.lmp
+!assets/map01_tas_ani.lmp
+!assets/episode1_tas_ani.lmp
 *.so
 *.o
 build/
@@ -12,3 +15,14 @@ node_modules/
 .clinenrules
 .vscode/
 .docs_internals/
+
+# Archivos de sesión / rescate locales que nunca deben subir al repo
+[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]_*.py
+[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]_*.ps1
+recover*
+HANDOFF_*.md
+DOOM_TAS_FULL_CONTEXT_*.txt
+INDICE_SCRIPTS_RECUPERADOS.md
+PROMPT_AI_STUDIO*
+AGENTS.md
+colab_out/

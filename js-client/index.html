@@ -2,39 +2,428 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <title>Doom1-TAS-IA Visual Client</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Doom TAS-IA // Autonomous Learning & Progression Dashboard</title>
     <style>
+        :root {
+            --bg-color: #0b0d10;
+            --panel-bg: #141820;
+            --panel-border: #232a38;
+            --accent-cyan: #00f0ff;
+            --accent-green: #00ff66;
+            --accent-purple: #b026ff;
+            --accent-yellow: #ffd700;
+            --accent-red: #ff3366;
+            --text-main: #e0e6ed;
+            --text-dim: #7d8b99;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
         body {
-            background-color: #111;
-            color: #fff;
-            font-family: monospace;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: 'Consolas', 'Fira Code', 'Segoe UI Mono', monospace;
+            padding: 16px;
             display: flex;
             flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            height: 100vh;
-            margin: 0;
+            gap: 16px;
+            min-height: 100vh;
         }
+
+        /* Header Táctico */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            padding: 12px 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+        }
+
+        .title-group h1 {
+            font-size: 18px;
+            color: var(--accent-cyan);
+            letter-spacing: 1px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .title-group h1 span {
+            font-size: 11px;
+            background: rgba(0, 240, 255, 0.15);
+            color: var(--accent-cyan);
+            padding: 2px 8px;
+            border-radius: 4px;
+            border: 1px solid rgba(0, 240, 255, 0.3);
+        }
+
+        .config-controls {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+
+        select, button, input[type="file"] {
+            background: #1b212c;
+            border: 1px solid var(--panel-border);
+            color: var(--text-main);
+            font-family: inherit;
+            padding: 6px 12px;
+            border-radius: 4px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        select:hover, button:hover {
+            border-color: var(--accent-cyan);
+        }
+
+        button.primary {
+            background: #005577;
+            color: #fff;
+            border-color: var(--accent-cyan);
+            font-weight: bold;
+        }
+
+        button.primary:hover {
+            background: #0077aa;
+            box-shadow: 0 0 10px rgba(0, 240, 255, 0.4);
+        }
+
+        button.success {
+            background: #006633;
+            color: #fff;
+            border-color: var(--accent-green);
+        }
+
+        button.success:hover {
+            background: #008844;
+            box-shadow: 0 0 10px rgba(0, 255, 102, 0.4);
+        }
+
+        /* Barra de Progresión Global */
+        .progression-banner {
+            background: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            border-radius: 8px;
+            padding: 14px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .progression-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+        }
+
+        .progression-header .badge {
+            color: var(--accent-green);
+            font-weight: bold;
+        }
+
+        .progress-track {
+            width: 100%;
+            height: 12px;
+            background: #10141b;
+            border-radius: 6px;
+            overflow: hidden;
+            border: 1px solid #252e3d;
+            position: relative;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #00f0ff, #00ff66);
+            box-shadow: 0 0 12px rgba(0, 255, 102, 0.6);
+            transition: width 0.3s ease;
+        }
+
+        .metrics-row {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 10px;
+            margin-top: 6px;
+        }
+
+        .metric-card {
+            background: #0f131a;
+            border: 1px solid #1e2430;
+            padding: 8px 12px;
+            border-radius: 6px;
+        }
+
+        .metric-card .label {
+            font-size: 11px;
+            color: var(--text-dim);
+            text-transform: uppercase;
+        }
+
+        .metric-card .val {
+            font-size: 15px;
+            font-weight: bold;
+            color: #fff;
+            margin-top: 2px;
+        }
+
+        .metric-card .val.active {
+            color: var(--accent-green);
+        }
+
+        .metric-card .val.pulse {
+            color: var(--accent-yellow);
+        }
+
+        /* Área de Dual Canvas */
+        .viewport-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+
+        .canvas-box {
+            background: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            border-radius: 8px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .canvas-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+            color: var(--text-dim);
+        }
+
+        .canvas-header strong {
+            color: var(--accent-cyan);
+        }
+
+        .canvas-wrapper {
+            position: relative;
+            background: #000;
+            border-radius: 6px;
+            overflow: hidden;
+            border: 1px solid #1c222c;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            aspect-ratio: 16 / 10;
+        }
+
         canvas {
             image-rendering: pixelated;
-            width: 960px; /* 320 x 3 */
-            height: 600px; /* 200 x 3 */
-            border: 2px solid #333;
-            box-shadow: 0 0 20px #000;
+            width: 100%;
+            height: 100%;
+            display: block;
         }
-        #status { margin-bottom: 15px; font-size: 18px; color: #00ff00; }
-        .controls { margin-top: 10px; color: #aaa; text-align: center; }
+
+        .canvas-toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-top: 4px;
+        }
+
+        .speed-buttons {
+            display: flex;
+            gap: 6px;
+        }
+
+        .speed-buttons button.active {
+            background: var(--accent-cyan);
+            color: #000;
+            font-weight: bold;
+        }
+
+        /* Consola de Eventos */
+        .log-container {
+            background: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            border-radius: 8px;
+            padding: 12px 16px;
+            max-height: 140px;
+            overflow-y: auto;
+            font-size: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .log-entry {
+            line-height: 1.4;
+        }
+
+        .log-entry.info { color: #8ba2b9; }
+        .log-entry.success { color: var(--accent-green); }
+        .log-entry.warn { color: var(--accent-yellow); }
+        .log-entry.err { color: var(--accent-red); }
+
+        /* Status Pill */
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            padding: 2px 8px;
+            border-radius: 12px;
+            background: rgba(0, 255, 102, 0.1);
+            color: var(--accent-green);
+            border: 1px solid rgba(0, 255, 102, 0.2);
+        }
+
+        .status-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--accent-green);
+            box-shadow: 0 0 6px var(--accent-green);
+        }
     </style>
 </head>
 <body>
-    <div id="status">Iniciando motor WebAssembly...</div>
-    <canvas id="doomCanvas" width="320" height="200"></canvas>
-    <div class="controls">
-        <p>Este es un renderizado raw desde la memoria lineal compartida de WASM (0% lag).</p>
-        <p>Motor: Chocolate-Doom Headless</p>
-    </div>
-    
-    <!-- Usamos module para importar el WASM generado -->
+
+    <!-- Header Táctico -->
+    <header>
+        <div class="title-group">
+            <h1>DOOM TAS-IA <span>PROGRESIÓN VISIBLE EN VIVO</span></h1>
+        </div>
+        <div class="config-controls">
+            <label for="wadSelect" style="font-size: 12px; color: var(--text-dim);">Juego / IWAD:</label>
+            <select id="wadSelect">
+                <option value="doom2" selected>DOOM II (MAP01 Entryway)</option>
+                <option value="doom1">DOOM 1 (E1M1 Hangar)</option>
+            </select>
+
+            <label for="modeSelect" style="font-size: 12px; color: var(--text-dim);">Modo:</label>
+            <select id="modeSelect">
+                <option value="train" selected>🧠 Entrenamiento Autónomo en Vivo (NEAT)</option>
+                <option value="demo">📼 Replay Demo TAS (.lmp)</option>
+                <option value="free">🎮 Inspección Libre</option>
+            </select>
+
+            <button id="btnStart" class="primary">▶ Iniciar Simulación</button>
+            <button id="btnReset" class="btn">🔄 Reset</button>
+            <input type="file" id="lmpFileInput" accept=".lmp" style="display: none;">
+            <button id="btnLoadLmp" style="display: none;">📁 Cargar .LMP</button>
+        </div>
+    </header>
+
+    <!-- Barra de Progresión de Aprendizaje Global -->
+    <section class="progression-banner">
+        <div class="progression-header">
+            <div>
+                <strong>Progresión de Aprendizaje:</strong> 
+                <span id="txtCurrentGoal" style="color: var(--accent-cyan);">Avanzar por el pasillo inicial</span>
+            </div>
+            <div class="badge">
+                <span id="txtProgressPct">0.0%</span> del Mapa Conquistado
+            </div>
+        </div>
+
+        <div class="progress-track">
+            <div id="progressFill" class="progress-fill"></div>
+        </div>
+
+        <div class="metrics-row">
+            <div class="metric-card">
+                <div class="label">Generación</div>
+                <div class="val" id="valGen">Gen #1</div>
+            </div>
+            <div class="metric-card">
+                <div class="label">Tramo Actual</div>
+                <div class="val" id="valWaypoint">1 / 4</div>
+            </div>
+            <div class="metric-card">
+                <div class="label">Récord Tics</div>
+                <div class="val" id="valBestTics">--</div>
+            </div>
+            <div class="metric-card">
+                <div class="label">Velocímetro SR50</div>
+                <div class="val" id="valSpeed">0.00 u/tic</div>
+            </div>
+            <div class="metric-card">
+                <div class="label">BT_USE (+5)</div>
+                <div class="val" id="valBtUse">INACTIVO</div>
+            </div>
+            <div class="metric-card">
+                <div class="label">Lidar Frontal</div>
+                <div class="val" id="valLidar">-- u</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Visualización Dual en Paralelo -->
+    <main class="viewport-grid">
+        <!-- Canvas 1: Chocolate Doom WASM Framebuffer -->
+        <article class="canvas-box">
+            <div class="canvas-header">
+                <div><strong>MOTOR WASM</strong> // Framebuffer Nativo 320x200 (PLAYPAL)</div>
+                <div class="status-pill">
+                    <div class="status-dot"></div>
+                    <span id="txtEngineStatus">Listo</span>
+                </div>
+            </div>
+            <div class="canvas-wrapper">
+                <canvas id="doomCanvas" width="320" height="200"></canvas>
+            </div>
+            <div class="canvas-toolbar">
+                <div style="font-size: 11px; color: var(--text-dim);">
+                    FPS Simulación: <span id="txtFps" style="color: #fff;">35.0</span> | TIC: <span id="txtTic" style="color: #fff;">0</span>
+                </div>
+                <div class="speed-buttons">
+                    <button id="btnSpeed1x" class="active">1x (Real)</button>
+                    <button id="btnSpeed2x">2x</button>
+                    <button id="btnSpeed10x">10x Turbo</button>
+                    <button id="btnStepTic">Paso 1 TIC</button>
+                </div>
+            </div>
+        </article>
+
+        <!-- Canvas 2: Radar Táctico / Automapa Top-Down + Lidar en Vivo -->
+        <article class="canvas-box">
+            <div class="canvas-header">
+                <div><strong>RADAR TÁCTICO TOP-DOWN</strong> // Raycasting Lidar + Estelas de Aprendizaje</div>
+                <div style="font-size: 11px; color: var(--accent-cyan);" id="txtCoords">X: 0 | Y: 0 | 0.0°</div>
+            </div>
+            <div class="canvas-wrapper">
+                <canvas id="radarCanvas" width="640" height="400"></canvas>
+            </div>
+            <div class="canvas-toolbar">
+                <div style="font-size: 11px; color: var(--text-dim);">
+                    <span style="color: #00f0ff;">■ Lidar Laser</span> | 
+                    <span style="color: #00ff66;">■ Mejor Estela</span> | 
+                    <span style="color: #ff3366;">■ Intentos Previos</span> | 
+                    <span style="color: #ffd700;">● Waypoints</span>
+                </div>
+                <div>
+                    <button id="btnClearTrails" style="font-size: 11px; padding: 3px 8px;">Limpiar Estelas</button>
+                </div>
+            </div>
+        </article>
+    </main>
+
+    <!-- Consola de Eventos en Tiempo Real -->
+    <footer class="log-container" id="logContainer">
+        <div class="log-entry info">[SISTEMA] Dashboard de Progresión Visible inicializado. Esperando comando de arranque.</div>
+    </footer>
+
+    <!-- Script del Cliente Táctico -->
     <script type="module" src="./app.mjs"></script>
 </body>
 </html>

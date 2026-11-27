@@ -2,13 +2,14 @@
  * Adaptador de control para traducir las activaciones continuas de la red neuronal
  * a escrituras directas sobre el struct ticcmd_t en la memoria lineal de WASM.
  * 
- * Struct ticcmd_t (8 bytes en Doom):
+ * Struct ticcmd_t en Chocolate Doom (d_ticcmd.h, líneas 32-45):
  * - offset +0: signed char  forwardmove  (-50 a 50)
  * - offset +1: signed char  sidemove     (-50 a 50)
- * - offset +2: short        angleturn    (Little Endian)
- * - offset +4: short        consistancy  (0 para simulación local)
- * - offset +6: byte         chatchar     (0)
- * - offset +7: byte         buttons      (Bitmask: 1=ATTACK, 2=USE)
+ * - offset +2: short        angleturn    (Little Endian, int16)
+ * - offset +4: byte         chatchar     (0)
+ * - offset +5: byte         buttons      (Bitmask: 1=ATTACK, 2=USE) -> CRÍTICO: offset real +5
+ * - offset +6: byte         consistancy  (0 para simulación local)
+ * - offset +7: byte         buttons2     (0, Strife specific)
  */
 
 export const BT_ATTACK = 1;
@@ -57,11 +58,13 @@ export class NEATAdapter {
         }
 
         // --- Inyección física de memoria (Zero-Overhead DataView) ---
+        // Chocolate Doom struct ticcmd_t:
         dataView.setInt8(ticcmdPtr + 0, forwardmove);
         dataView.setInt8(ticcmdPtr + 1, sidemove);
         dataView.setInt16(ticcmdPtr + 2, angleturn, true);
-        dataView.setInt16(ticcmdPtr + 4, 0, true);  // consistancy = 0
-        dataView.setUint8(ticcmdPtr + 6, 0);        // chatchar = 0
-        dataView.setUint8(ticcmdPtr + 7, buttons);  // buttons
+        dataView.setUint8(ticcmdPtr + 4, 0);        // chatchar = 0
+        dataView.setUint8(ticcmdPtr + 5, buttons);  // buttons (CRÍTICO: offset real +5 en d_ticcmd.h)
+        dataView.setUint8(ticcmdPtr + 6, 0);        // consistancy = 0
+        dataView.setUint8(ticcmdPtr + 7, 0);        // buttons2 = 0
     }
 }

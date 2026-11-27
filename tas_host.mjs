@@ -112,7 +112,7 @@ export class TASHost {
     }
 
     /**
-     * Inyecta comando estructurado en ticcmd_t.
+     * Inyecta comando estructurado en ticcmd_t (Chocolate Doom struct: d_ticcmd.h).
      */
     injectTicCmd(inputData) {
         const ptr = this.ticcmdPtr;
@@ -120,9 +120,10 @@ export class TASHost {
         dv.setInt8(ptr + 0, inputData.forwardmove || 0);
         dv.setInt8(ptr + 1, inputData.sidemove || 0);
         dv.setInt16(ptr + 2, inputData.angleturn || 0, true);
-        dv.setInt16(ptr + 4, inputData.consistancy || 0, true);
-        dv.setUint8(ptr + 6, inputData.chatchar || 0);
-        dv.setUint8(ptr + 7, inputData.buttons || 0);
+        dv.setUint8(ptr + 4, inputData.chatchar || 0);
+        dv.setUint8(ptr + 5, inputData.buttons || 0);    // Offset real de buttons en Chocolate Doom (+5)
+        dv.setUint8(ptr + 6, inputData.consistancy || 0);
+        dv.setUint8(ptr + 7, inputData.buttons2 || 0);
     }
 
     /**
