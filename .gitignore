@@ -26,3 +26,6 @@ INDICE_SCRIPTS_RECUPERADOS.md
 PROMPT_AI_STUDIO*
 AGENTS.md
 colab_out/
+
+__pycache__/
+*.pyc
