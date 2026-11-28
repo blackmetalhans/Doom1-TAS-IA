@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import createDoomModule from '../build/src/chocolate-doom.js';
+import createDoomModule from '../doom_wasm_loader.mjs';
 import { parseLMP } from '../tas_doom2_runner.mjs';
 
 /**
@@ -256,15 +256,40 @@ function renderRadarFrame(state, historyTrail, width = 320, height = 200) {
     return frame;
 }
 
+function parseArgs(argv) {
+    const args = {
+        iwad: './assets/doom2.wad',
+        lmp: './assets/map01_tas_ani.lmp',
+        outGif: './assets/map01_tas_5s.gif',
+        outRadar: './assets/tas_radar_hud.gif',
+        episode: 1,
+        map: 1
+    };
+    for (let i = 0; i < argv.length; i++) {
+        const k = argv[i];
+        const v = argv[i + 1];
+        if (k === '--iwad' && v) { args.iwad = v; i++; }
+        else if (k === '--lmp' && v) { args.lmp = v; i++; }
+        else if (k === '--out-gif' && v) { args.outGif = v; i++; }
+        else if (k === '--out-radar' && v) { args.outRadar = v; i++; }
+        else if (k === '--episode' && v) { args.episode = parseInt(v, 10) || 1; i++; }
+        else if (k === '--map' && v) { args.map = parseInt(v, 10) || 1; i++; }
+    }
+    return args;
+}
+
 async function main() {
     console.log("==============================================================================");
     console.log("💜 [ANI-TAS] GENERADOR DE GIFS ANIMADOS DE DOOM DESDE FRAMEBUFFER WASM");
     console.log("==============================================================================");
 
-    const iwadPath = path.resolve('./assets/doom2.wad');
-    const lmpPath = path.resolve('./assets/map01_tas_ani.lmp');
-    const outGifGameplay = path.resolve('./assets/map01_tas_5s.gif');
-    const outGifRadar = path.resolve('./assets/tas_radar_hud.gif');
+    const cli = parseArgs(process.argv.slice(2));
+    const iwadPath = path.resolve(cli.iwad);
+    const lmpPath = path.resolve(cli.lmp);
+    const outGifGameplay = path.resolve(cli.outGif);
+    const outGifRadar = path.resolve(cli.outRadar);
+    const iwadBase = path.basename(iwadPath).toLowerCase();
+    const vfsWadName = iwadBase.includes('doom1') || iwadBase.includes('freedoom1') ? '/doom1.wad' : '/doom2.wad';
 
     if (!fs.existsSync(iwadPath)) {
         throw new Error(`[ERR] IWAD no encontrado en: ${iwadPath}`);
@@ -273,6 +298,7 @@ async function main() {
         throw new Error(`[ERR] Demo LMP no encontrada en: ${lmpPath}`);
     }
 
+    console.log(`[GIF] IWAD: ${iwadPath} (VFS: ${vfsWadName})`);
     console.log(`[GIF] Leyendo demo LMP: ${lmpPath}`);
     const { header, tics } = parseLMP(lmpPath);
     console.log(`[GIF] Demo cargada: ${tics.length} tics (~${(tics.length / 35.0).toFixed(2)} segundos)`);
@@ -287,10 +313,16 @@ async function main() {
     });
 
     const wadBytes = fs.readFileSync(iwadPath);
-    Module.FS.writeFile('/doom2.wad', new Uint8Array(wadBytes));
+    Module.FS.writeFile(vfsWadName, new Uint8Array(wadBytes));
 
     Module._init_headless_doom();
-    Module._start_tas_map();
+    if (cli.episode === 1 && cli.map === 1) {
+        Module._start_tas_map();
+    } else if (typeof Module._start_tas_episode_map === 'function') {
+        Module._start_tas_episode_map(2, cli.episode, cli.map);
+    } else {
+        Module._start_tas_map();
+    }
 
     // Sincronizar spawn
     let playerMobjPtr = 0;
@@ -308,13 +340,20 @@ async function main() {
     }
 
     const ticcmdPtr = Module._get_ticcmd_pointer();
-    const screenPtr = Module._get_screen_buffer();
     const playpalPtr = Module._get_playpal_pointer();
+    let hasScreenBuffer = false;
+    let screenPtr = 0;
+    try {
+        screenPtr = Module._get_screen_buffer();
+        hasScreenBuffer = screenPtr !== 0;
+    } catch (e) {
+        console.warn(`[GIF] ⚠️ _get_screen_buffer() no disponible en este binario WASM (${e.message}). Generando solo Radar HUD.`);
+    }
     const dataView = new DataView(Module.HEAPU8.buffer);
 
     console.log(`[GIF] Punteros obtenidos:`);
     console.log(`      playerMobj: 0x${playerMobjPtr.toString(16)}`);
-    console.log(`      screenBuf:  0x${screenPtr.toString(16)} (320x200 bytes)`);
+    console.log(`      screenBuf:  ${hasScreenBuffer ? '0x' + screenPtr.toString(16) + ' (320x200 bytes)' : 'NO DISPONIBLE (solo Radar)'}`);
     console.log(`      playpal:    0x${playpalPtr.toString(16)} (768 bytes RGB)`);
 
     // Extraer paleta PLAYPAL de 768 bytes directamente del heap
@@ -352,10 +391,16 @@ async function main() {
 
         // Capturar frame cada 2 tics para tamaño óptimo (~6 centésimas de delay = 17.5 fps)
         if (i % 2 === 0 || i === tics.length - 1) {
-            // 1. Invocar renderizador 3D + STBAR en C para actualizar el framebuffer de este tic
-            const currentScreenPtr = Module._get_screen_buffer();
-            const screenPixels = Buffer.from(Module.HEAPU8.subarray(currentScreenPtr, currentScreenPtr + frameSize));
-            gifGameplay.addFrame(screenPixels, 6);
+            // 1. Invocar renderizador 3D + STBAR en C si está disponible en el binario WASM
+            if (hasScreenBuffer) {
+                try {
+                    const currentScreenPtr = Module._get_screen_buffer();
+                    const screenPixels = Buffer.from(Module.HEAPU8.subarray(currentScreenPtr, currentScreenPtr + frameSize));
+                    gifGameplay.addFrame(screenPixels, 6);
+                } catch {
+                    hasScreenBuffer = false;
+                }
+            }
 
             // 2. Radar HUD Frame
             const radarPixels = renderRadarFrame(state, historyTrail, width, height);
@@ -363,10 +408,14 @@ async function main() {
         }
     }
 
-    console.log(`[GIF] Codificando GIF de Gameplay (${gifGameplay.frames.length} frames)...`);
-    const bufGameplay = gifGameplay.build();
-    fs.writeFileSync(outGifGameplay, bufGameplay);
-    console.log(`✅ [OK] Gameplay GIF guardado: ${outGifGameplay} (${(bufGameplay.length / 1024).toFixed(1)} KB)`);
+    if (gifGameplay.frames.length > 0) {
+        console.log(`[GIF] Codificando GIF de Gameplay (${gifGameplay.frames.length} frames)...`);
+        const bufGameplay = gifGameplay.build();
+        fs.writeFileSync(outGifGameplay, bufGameplay);
+        console.log(`✅ [OK] Gameplay GIF guardado: ${outGifGameplay} (${(bufGameplay.length / 1024).toFixed(1)} KB)`);
+    } else {
+        console.log(`ℹ️ [GIF] Gameplay GIF omitido (solo Radar HUD generado).`);
+    }
 
     console.log(`[GIF] Codificando GIF de Radar Táctico (${gifRadar.frames.length} frames)...`);
     const bufRadar = gifRadar.build();

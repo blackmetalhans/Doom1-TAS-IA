@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import createDoomModule from './build/src/chocolate-doom.js';
+import createDoomModule from './doom_wasm_loader.mjs';
 import { NEATAdapter } from './neat_adapter.mjs';
 import { getEnvironmentSensors } from './sensor_extractor.mjs';
 
